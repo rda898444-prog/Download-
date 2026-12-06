@@ -1,0 +1,63 @@
+name: Download File to GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      file_url:
+        description: "Direct download URL"
+        required: true
+        type: string
+
+      file_name:
+        description: "Output file name"
+        required: true
+        default: "downloaded-file"
+
+      tag_name:
+        description: "Release tag"
+        required: true
+        default: "v1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  download-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download file with progress
+        env:
+          FILE_URL: ${{ inputs.file_url }}
+          FILE_NAME: ${{ inputs.file_name }}
+        run: |
+          echo "Starting download..."
+
+          curl \
+            --fail \
+            --location \
+            --show-error \
+            --progress-bar \
+            --retry 3 \
+            --output "$FILE_NAME" \
+            --write-out "\n\nDownload completed!\nSize: %{size_download} bytes\nSpeed: %{speed_download} bytes/sec\nTime: %{time_total} seconds\n" \
+            "$FILE_URL"
+
+      - name: Show downloaded file information
+        env:
+          FILE_NAME: ${{ inputs.file_name }}
+        run: |
+          echo "File information:"
+          ls -lh "$FILE_NAME"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ inputs.tag_name }}
+          FILE_NAME: ${{ inputs.file_name }}
+        run: |
+          gh release create "$TAG_NAME" \
+            "$FILE_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Release $TAG_NAME" \
+            --notes "Automatically uploaded file."
